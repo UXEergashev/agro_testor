@@ -54,7 +54,7 @@ export default function Layout() {
             <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
                 <div className="sidebar-header">
                     <NavLink to="/" className="sidebar-logo" onClick={() => setSidebarOpen(false)}>
-                        <div className="logo-icon">🌱</div>
+                        <img src="/logo.png" className="logo-img" alt="AgroTestor Logo" />
                         <div className="logo-text">
                             <h1>AgroTestor</h1>
                             <p>{t('appSlogan')}</p>

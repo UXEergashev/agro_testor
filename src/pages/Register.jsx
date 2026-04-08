@@ -58,7 +58,7 @@ export default function Register() {
         <div className="auth-page">
             <div className="auth-card">
                 <div className="auth-logo">
-                    <div className="logo-icon">🌱</div>
+                    <img src="/logo.png" className="logo-img-large" alt="AgroTestor Logo" />
                     <h1>AgroTestor</h1>
                     <p>{t('register')}</p>
                 </div>
