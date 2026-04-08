@@ -690,7 +690,16 @@ select.form-input {
   display: flex;
   gap: 12px;
   justify-content: center;
-  margin-top: 20px;
+  margin-top: 24px;
+  width: 100%;
+}
+
+.upload-action-btn {
+  flex: 1;
+  min-height: 52px;
+  font-size: 0.95rem;
+  border-radius: var(--radius-lg);
+  min-width: 0;
 }
 
 /* ===================== RESULT CARD ===================== */
@@ -1585,7 +1594,27 @@ select.form-input {
   }
   
   .page-container {
-    padding: 16px;
+    padding: 14px;
+  }
+
+  /* Header mobile */
+  .app-header {
+    padding: 0 12px;
+    height: 56px;
+  }
+
+  .lang-selector {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .lang-btn {
+    padding: 5px 8px;
+    font-size: 0.7rem;
+  }
+
+  .page-title {
+    font-size: 1rem;
   }
   
   .grid-2, .grid-3, .grid-4 {
@@ -1628,35 +1657,155 @@ select.form-input {
   }
   
   .upload-zone {
-    padding: 32px 16px;
+    padding: 28px 16px;
+    border-radius: var(--radius-lg);
   }
-  
-  .disease-result-header h2 {
-    font-size: 1.2rem;
+
+  .upload-zone h3 {
+    font-size: 1rem;
   }
   
   .upload-actions {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
   }
-  
+
+  .upload-action-btn {
+    flex: 1 1 130px;
+    min-height: 52px;
+    font-size: 0.88rem;
+    padding: 12px 10px;
+    border-radius: var(--radius-md);
+  }
+
+  /* Cards mobile */
+  .card-body {
+    padding: 14px 16px;
+  }
+
+  .card-header {
+    padding: 12px 16px;
+  }
+
+  .card-footer {
+    padding: 12px 16px;
+  }
+
+  /* Buttons mobile */
+  .btn {
+    padding: 10px 18px;
+    font-size: 0.85rem;
+  }
+
+  .btn-lg {
+    padding: 14px 24px;
+    font-size: 0.95rem;
+  }
+
+  /* Disease result mobile */
+  .disease-result-header {
+    padding: 18px 16px;
+  }
+
+  .disease-result-header h2 {
+    font-size: 1.1rem;
+  }
+
+  .result-section {
+    padding: 14px 16px;
+  }
+
+  .result-section h4 {
+    font-size: 0.75rem;
+  }
+
+  .result-section p {
+    font-size: 0.85rem;
+  }
+
   .history-item {
-    flex-direction: column;
+    flex-direction: row;
+    gap: 12px;
+    padding: 12px;
   }
   
   .history-img {
-    width: 100%;
-    height: 160px;
+    width: 72px;
+    height: 72px;
+    flex-shrink: 0;
+  }
+
+  .stat-card {
+    padding: 14px;
+  }
+
+  .stat-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .stat-info .stat-value {
+    font-size: 1.3rem;
   }
 
   .filters-bar {
     flex-wrap: nowrap;
     overflow-x: auto;
     padding-bottom: 8px;
+    -webkit-overflow-scrolling: touch;
   }
   
   .filter-chip {
     white-space: nowrap;
+    flex-shrink: 0;
   }
+
+  .disease-detail-modal {
+    padding: 12px;
+    align-items: flex-end;
+  }
+
+  .disease-detail-content {
+    max-height: 85vh;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+
+  .weather-main {
+    padding: 20px 16px;
+  }
+}
+
+/* Small phones */
+@media (max-width: 380px) {
+  .page-container {
+    padding: 10px;
+  }
+
+  .upload-action-btn {
+    flex: 1 1 100%;
+    min-height: 50px;
+  }
+
+  .lang-btn {
+    padding: 4px 6px;
+    font-size: 0.63rem;
+  }
+
+  .app-header {
+    padding: 0 10px;
+  }
+}
+
+/* Touch device - disable hover transforms */
+@media (hover: none) {
+  .btn:hover { transform: none; }
+  .card:hover { box-shadow: none; }
+  .stat-card:hover { transform: none; box-shadow: none; }
+  .advice-card:hover { transform: none; }
+  .quick-action:hover { transform: none; }
+  .disease-card:hover { transform: none; }
 }
 
 @media (min-width: 769px) and (max-width: 1024px) {

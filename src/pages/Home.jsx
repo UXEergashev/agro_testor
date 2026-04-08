@@ -1,9 +1,33 @@
+import { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { Link } from 'react-router-dom';
-import { Camera, Clock, Lightbulb, CloudSun, Leaf, Bug, TrendingUp, Droplets } from 'lucide-react';
+import { Camera, Clock, Lightbulb, CloudSun, Leaf, Bug, Droplets, MapPin } from 'lucide-react';
+import { fetchWeather, getUserLocation, getCityName } from '../services/weatherService';
 
 export default function Home() {
     const { t, user, diagnosisHistory, getLocalized, language } = useApp();
+    const [weather, setWeather] = useState(null);
+    const [cityInfo, setCityInfo] = useState(null);
+    const [weatherLoading, setWeatherLoading] = useState(true);
+
+    useEffect(() => {
+        const loadWeather = async () => {
+            try {
+                const loc = await getUserLocation();
+                const [w, city] = await Promise.all([
+                    fetchWeather(loc.latitude, loc.longitude),
+                    getCityName(loc.latitude, loc.longitude)
+                ]);
+                setWeather(w);
+                setCityInfo(city);
+            } catch (e) {
+                console.error('Weather load error:', e);
+            } finally {
+                setWeatherLoading(false);
+            }
+        };
+        loadWeather();
+    }, []);
 
     const tips = [
         {
@@ -23,13 +47,6 @@ export default function Home() {
         }
     ];
 
-    const weatherMock = {
-        temp: 24,
-        condition: { uz: "Qisman bulutli", ru: "Переменная облачность", en: "Partly Cloudy" },
-        humidity: 45,
-        icon: '⛅'
-    };
-
     return (
         <div className="page-container animate-fade-in">
             {/* Welcome Banner */}
@@ -45,7 +62,7 @@ export default function Home() {
                 <div style={{ position: 'absolute', top: '-40%', right: '-10%', width: 250, height: 250, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
                 <div style={{ position: 'absolute', bottom: '-30%', left: '30%', width: 180, height: 180, borderRadius: '50%', background: 'rgba(255,255,255,0.05)' }} />
                 <div style={{ position: 'relative', zIndex: 1 }}>
-                    <h1 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: 4 }}>
+                    <h1 className="welcome-banner-title" style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: 4 }}>
                         {t('welcome')}, {user?.name || 'Fermer'} 👋
                     </h1>
                     <p style={{ opacity: 0.9, fontSize: '0.95rem' }}>{t('appSlogan')}</p>
@@ -71,7 +88,7 @@ export default function Home() {
             <h2 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: 16, color: 'var(--gray-800)' }}>
                 {t('quickActions')}
             </h2>
-            <div className="grid grid-4" style={{ marginBottom: 32 }}>
+            <div className="grid grid-4 quick-actions-grid" style={{ marginBottom: 32 }}>
                 <Link to="/detection" className="quick-action">
                     <div className="quick-action-icon"><Camera size={24} /></div>
                     <span>{t('scanPlant')}</span>
@@ -91,27 +108,48 @@ export default function Home() {
             </div>
 
             <div className="grid grid-2" style={{ marginBottom: 32 }}>
-                {/* Weather Summary */}
+                {/* Weather Summary - REAL DATA */}
                 <div className="card">
                     <div className="card-header">
                         <h3>🌤️ {t('weatherSummary')}</h3>
                         <Link to="/weather" className="btn btn-ghost btn-sm">{t('checkWeather')} →</Link>
                     </div>
                     <div className="card-body">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                            <span style={{ fontSize: '3rem' }}>{weatherMock.icon}</span>
-                            <div>
-                                <div style={{ fontSize: '2rem', fontWeight: 800 }}>{weatherMock.temp}°C</div>
-                                <div style={{ color: 'var(--gray-500)', fontSize: '0.85rem' }}>
-                                    {getLocalized(weatherMock.condition)}
+                        {weatherLoading ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0' }}>
+                                <div className="spinner" style={{ width: 24, height: 24 }} />
+                                <span style={{ color: 'var(--gray-500)', fontSize: '0.85rem' }}>{t('loading')}</span>
+                            </div>
+                        ) : weather ? (
+                            <>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                                    <span style={{ fontSize: '3rem' }}>{weather.current.weatherInfo.icon}</span>
+                                    <div>
+                                        <div style={{ fontSize: '2rem', fontWeight: 800 }}>{weather.current.temp}°C</div>
+                                        <div style={{ color: 'var(--gray-500)', fontSize: '0.85rem' }}>
+                                            {weather.current.weatherInfo[language] || weather.current.weatherInfo.en}
+                                        </div>
+                                    </div>
                                 </div>
+                                <div style={{ display: 'flex', gap: 20, marginTop: 12, flexWrap: 'wrap' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--gray-500)', fontSize: '0.8rem' }}>
+                                        <Droplets size={14} /> {weather.current.humidity}%
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--gray-500)', fontSize: '0.8rem' }}>
+                                        💨 {weather.current.windSpeed} km/h
+                                    </div>
+                                    {cityInfo && (
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--gray-400)', fontSize: '0.75rem' }}>
+                                            <MapPin size={12} /> {cityInfo.city || cityInfo.state}
+                                        </div>
+                                    )}
+                                </div>
+                            </>
+                        ) : (
+                            <div style={{ color: 'var(--gray-400)', fontSize: '0.85rem' }}>
+                                {language === 'uz' ? "Ob-havo yuklanmadi" : language === 'ru' ? "Погода не загрузилась" : "Weather unavailable"}
                             </div>
-                        </div>
-                        <div style={{ display: 'flex', gap: 24, marginTop: 16 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--gray-500)', fontSize: '0.85rem' }}>
-                                <Droplets size={16} /> {weatherMock.humidity}%
-                            </div>
-                        </div>
+                        )}
                     </div>
                 </div>
 

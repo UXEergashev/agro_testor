@@ -1,16 +1,26 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Camera, Upload, X, Save, Share2, Loader, ImagePlus, Scan } from 'lucide-react';
+import { analyzePlantImage } from '../services/geminiService';
+import { Camera, Upload, X, Save, Share2, Scan, ImagePlus, AlertTriangle } from 'lucide-react';
 
 export default function Detection() {
-    const { t, language, diseaseDatabase, addDiagnosis, getLocalized } = useApp();
+    const { t, language, addDiagnosis } = useApp();
     const [selectedImage, setSelectedImage] = useState(null);
     const [imageFile, setImageFile] = useState(null);
     const [analyzing, setAnalyzing] = useState(false);
     const [result, setResult] = useState(null);
     const [saved, setSaved] = useState(false);
+    const [error, setError] = useState('');
+
     const fileInputRef = useRef(null);
     const cameraInputRef = useRef(null);
+
+    // Camera input ni to'g'ri qilish - iOS va Android uchun
+    useEffect(() => {
+        if (cameraInputRef.current) {
+            cameraInputRef.current.setAttribute('capture', 'environment');
+        }
+    }, []);
 
     const handleFileSelect = (e) => {
         const file = e.target.files[0];
@@ -21,6 +31,7 @@ export default function Detection() {
             reader.readAsDataURL(file);
             setResult(null);
             setSaved(false);
+            setError('');
         }
     };
 
@@ -33,23 +44,45 @@ export default function Detection() {
             reader.readAsDataURL(file);
             setResult(null);
             setSaved(false);
+            setError('');
         }
     };
 
+
     const analyzeImage = async () => {
+        if (!imageFile) return;
+
         setAnalyzing(true);
-        // Simulate AI analysis with random disease result
-        await new Promise(resolve => setTimeout(resolve, 2500));
+        setError('');
 
-        const randomDisease = diseaseDatabase[Math.floor(Math.random() * diseaseDatabase.length)];
-        const confidence = Math.floor(Math.random() * 20) + 78; // 78-97%
+        try {
+            const aiResult = await analyzePlantImage(imageFile, language);
 
-        setResult({
-            disease: randomDisease,
-            confidence,
-            analyzedAt: new Date().toISOString()
-        });
-        setAnalyzing(false);
+            if (!aiResult.isPlant) {
+                setError(language === 'uz' ? "Rasmda o'simlik aniqlanmadi. Iltimos, o'simlik bargining aniq rasmini yuklang." :
+                    language === 'ru' ? "Растение не обнаружено на изображении. Загрузите чёткое фото листа растения." :
+                        "No plant detected in the image. Please upload a clear photo of a plant leaf.");
+                setAnalyzing(false);
+                return;
+            }
+
+            setResult(aiResult);
+        } catch (err) {
+            console.error('Analysis error:', err);
+            if (err.message === 'QUOTA_EXCEEDED' || err.message?.includes('429') || err.message?.includes('quota') || err.message?.includes('QUOTA') || err.message?.includes('Resource has been exhausted')) {
+                setError(language === 'uz'
+                    ? "⚠️ API kalit limiti tugagan (429). Iltimos, keyinroq urinib ko'ring."
+                    : language === 'ru'
+                    ? "⚠️ Лимит API исчерпан (429). Повторите попытку позже."
+                    : "⚠️ API quota exceeded (429). Please try again later.");
+            } else {
+                setError(language === 'uz' ? `Xatolik yuz berdi. Qaytadan urinib ko'ring.` :
+                    language === 'ru' ? `Произошла ошибка. Попробуйте снова.` :
+                        `Error occurred. Please try again.`);
+            }
+        } finally {
+            setAnalyzing(false);
+        }
     };
 
     const saveResult = () => {
@@ -57,20 +90,29 @@ export default function Detection() {
         addDiagnosis({
             id: Date.now(),
             image: selectedImage,
-            diseaseName: getLocalized(result.disease.name),
-            plant: getLocalized(result.disease.plant),
-            confidence: result.confidence,
-            damageLevel: result.disease.damageLevel,
-            treatment: getLocalized(result.disease.treatment),
+            diseaseName: result.hasDisease ? result.diseaseName : result.plantName,
+            plant: result.plantName || '',
+            confidence: result.confidence || 0,
+            damageLevel: result.hasDisease ? (result.damageLevel || 'low') : 'low',
+            treatment: result.treatment || '',
+            symptoms: result.symptoms || '',
+            causes: result.causes || '',
+            prevention: result.prevention || '',
+            fertilizers: result.recommendedFertilizers || '',
+            healthStatus: result.healthStatus || '',
             date: new Date().toLocaleDateString(),
-            diseaseId: result.disease.id
         });
         setSaved(true);
     };
 
     const shareResult = () => {
         if (!result) return;
-        const text = `🌱 AgroTestor\n\n${t('diseaseName')}: ${getLocalized(result.disease.name)}\n${t('confidence')}: ${result.confidence}%\n${t('treatment')}: ${getLocalized(result.disease.treatment)}`;
+        const text = `🌱 AgroTestor - ${language === 'uz' ? "O'simlik tahlili" : language === 'ru' ? 'Анализ растения' : 'Plant Analysis'}\n\n` +
+            `🌿 ${result.plantName}\n` +
+            (result.hasDisease ? `🔬 ${result.diseaseName}\n📊 ${t('confidence')}: ${result.confidence}%\n⚠️ ${t('damageLevel')}: ${t(result.damageLevel)}\n\n` : '') +
+            `📋 ${result.symptoms || ''}\n\n` +
+            `💊 ${result.treatment || ''}\n\n` +
+            `🛡️ ${result.prevention || ''}`;
 
         if (navigator.share) {
             navigator.share({ title: 'AgroTestor', text });
@@ -85,6 +127,7 @@ export default function Detection() {
         setImageFile(null);
         setResult(null);
         setSaved(false);
+        setError('');
     };
 
     const handleDrop = (e) => {
@@ -98,6 +141,17 @@ export default function Detection() {
             reader.readAsDataURL(file);
             setResult(null);
             setSaved(false);
+            setError('');
+        }
+    };
+
+    const getDamageLevelColor = (level) => {
+        switch (level) {
+            case 'low': return '#22c55e';
+            case 'medium': return '#f59e0b';
+            case 'high': return '#ef4444';
+            case 'critical': return '#7f1d1d';
+            default: return '#22c55e';
         }
     };
 
@@ -108,10 +162,30 @@ export default function Detection() {
                     🔬 {t('detectDisease')}
                 </h1>
                 <p style={{ color: 'var(--gray-500)', marginBottom: 24, fontSize: '0.9rem' }}>
-                    {language === 'uz' ? "O'simlik suratini yuklang va kasallikni aniqlang" :
-                        language === 'ru' ? "Загрузите фото растения для определения болезни" :
-                            "Upload a plant photo to detect disease"}
+                    {language === 'uz' ? "Gemini AI yordamida o'simlik kasalligini aniqlang" :
+                        language === 'ru' ? "Определите болезнь растения с помощью Gemini AI" :
+                            "Detect plant disease using Gemini AI"}
                 </p>
+
+
+                {/* Error Message */}
+                {error && (
+                    <div style={{
+                        background: 'var(--danger-light)',
+                        border: '1px solid #fecaca',
+                        borderRadius: 'var(--radius-md)',
+                        padding: '14px 18px',
+                        marginBottom: 20,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 10,
+                        color: '#b91c1c',
+                        fontSize: '0.85rem'
+                    }}>
+                        <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: 1 }} />
+                        <span>{error}</span>
+                    </div>
+                )}
 
                 {/* Image Upload Area */}
                 {!selectedImage ? (
@@ -126,16 +200,16 @@ export default function Detection() {
                             <ImagePlus size={32} style={{ color: 'var(--green-600)' }} />
                         </div>
                         <h3>{t('uploadPhoto')}</h3>
-                        <p>{language === 'uz' ? "Rasmni bu yerga tashlang yoki bosing" :
-                            language === 'ru' ? "Перетащите фото или нажмите" :
-                                "Drag and drop a photo or click here"}</p>
+                        <p>{language === 'uz' ? "O'simlik bargining aniq rasmini yuklang" :
+                            language === 'ru' ? "Загрузите чёткое фото листа растения" :
+                                "Upload a clear photo of a plant leaf"}</p>
 
                         <div className="upload-actions">
-                            <button className="btn btn-primary" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>
-                                <Upload size={18} /> {t('uploadFromGallery')}
+                            <button className="btn btn-secondary upload-action-btn" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>
+                                <Upload size={20} /> {t('uploadFromGallery')}
                             </button>
-                            <button className="btn btn-secondary" onClick={(e) => { e.stopPropagation(); cameraInputRef.current?.click(); }}>
-                                <Camera size={18} /> {t('takePhoto')}
+                            <button className="btn btn-primary upload-action-btn" onClick={(e) => { e.stopPropagation(); cameraInputRef.current?.click(); }}>
+                                <Camera size={20} /> {t('takePhoto')}
                             </button>
                         </div>
                     </div>
@@ -148,13 +222,26 @@ export default function Detection() {
                     </div>
                 )}
 
-                <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFileSelect} />
-                <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" hidden onChange={handleCameraCapture} />
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={handleFileSelect}
+                />
+                <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    hidden
+                    onChange={handleCameraCapture}
+                />
 
                 {/* Analyze Button */}
                 {selectedImage && !result && !analyzing && (
                     <button className="btn btn-primary btn-block btn-lg" style={{ marginTop: 16 }} onClick={analyzeImage}>
-                        <Scan size={20} /> {language === 'uz' ? "Tahlil qilish" : language === 'ru' ? "Анализировать" : "Analyze"}
+                        <Scan size={20} /> {language === 'uz' ? "Gemini AI bilan tahlil qilish" : language === 'ru' ? "Анализ с Gemini AI" : "Analyze with Gemini AI"}
                     </button>
                 )}
 
@@ -164,9 +251,9 @@ export default function Detection() {
                         <div className="spinner" style={{ width: 48, height: 48 }} />
                         <p style={{ fontSize: '1rem', fontWeight: 600 }}>{t('analyzing')}</p>
                         <p style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>
-                            {language === 'uz' ? "Sun'iy intellekt suratni tahlil qilmoqda..." :
-                                language === 'ru' ? "ИИ анализирует изображение..." :
-                                    "AI is analyzing the image..."}
+                            {language === 'uz' ? "Gemini AI rasmni tahlil qilmoqda..." :
+                                language === 'ru' ? "Gemini AI анализирует изображение..." :
+                                    "Gemini AI is analyzing the image..."}
                         </p>
                     </div>
                 )}
@@ -174,12 +261,23 @@ export default function Detection() {
                 {/* Result */}
                 {result && (
                     <div className="disease-result animate-slide-up" style={{ marginTop: 24 }}>
-                        <div className="disease-result-header" style={{ background: `linear-gradient(135deg, ${result.disease.color}, ${result.disease.color}dd)` }}>
+                        {/* Header */}
+                        <div className="disease-result-header" style={{
+                            background: result.hasDisease
+                                ? `linear-gradient(135deg, ${getDamageLevelColor(result.damageLevel)}, ${getDamageLevelColor(result.damageLevel)}cc)`
+                                : 'linear-gradient(135deg, #22c55e, #16a34a)'
+                        }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                <span style={{ fontSize: '2rem' }}>{result.disease.icon}</span>
+                                <span style={{ fontSize: '2.2rem' }}>
+                                    {result.hasDisease ? '🦠' : '✅'}
+                                </span>
                                 <div>
-                                    <h2>{getLocalized(result.disease.name)}</h2>
-                                    <div className="confidence">{t('confidence')}: {result.confidence}%</div>
+                                    <h2 style={{ fontSize: '1.3rem' }}>
+                                        {result.hasDisease ? result.diseaseName : (language === 'uz' ? "Sog'lom o'simlik" : language === 'ru' ? "Здоровое растение" : "Healthy Plant")}
+                                    </h2>
+                                    <div className="confidence">
+                                        🌿 {result.plantName} • {t('confidence')}: {result.confidence}%
+                                    </div>
                                 </div>
                             </div>
                             <div className="confidence-bar">
@@ -187,38 +285,73 @@ export default function Detection() {
                             </div>
                         </div>
 
-                        <div className="result-section">
-                            <h4>⚠️ {t('damageLevel')}</h4>
-                            <span className={`damage-badge ${result.disease.damageLevel}`}>
-                                {t(result.disease.damageLevel)}
-                            </span>
-                        </div>
+                        {/* Health Status */}
+                        {result.healthStatus && (
+                            <div className="result-section" style={{ background: result.hasDisease ? 'var(--danger-light)' : 'var(--success-light)' }}>
+                                <h4>{result.hasDisease ? '⚠️' : '✅'} {language === 'uz' ? "Umumiy holat" : language === 'ru' ? "Общее состояние" : "Overall Status"}</h4>
+                                <p style={{ fontWeight: 600 }}>{result.healthStatus}</p>
+                            </div>
+                        )}
 
-                        <div className="result-section">
-                            <h4>🔍 {t('symptoms')}</h4>
-                            <p>{getLocalized(result.disease.symptoms)}</p>
-                        </div>
+                        {/* Damage Level */}
+                        {result.hasDisease && (
+                            <div className="result-section">
+                                <h4>⚠️ {t('damageLevel')}</h4>
+                                <span className={`damage-badge ${result.damageLevel}`}>
+                                    {t(result.damageLevel || 'low')}
+                                </span>
+                            </div>
+                        )}
 
-                        <div className="result-section">
-                            <h4>❓ {t('causes')}</h4>
-                            <p>{getLocalized(result.disease.causes)}</p>
-                        </div>
+                        {/* Symptoms */}
+                        {result.symptoms && (
+                            <div className="result-section">
+                                <h4>🔍 {t('symptoms')}</h4>
+                                <p>{result.symptoms}</p>
+                            </div>
+                        )}
 
-                        <div className="result-section">
-                            <h4>💊 {t('treatment')}</h4>
-                            <p>{getLocalized(result.disease.treatment)}</p>
-                        </div>
+                        {/* Causes */}
+                        {result.causes && result.hasDisease && (
+                            <div className="result-section">
+                                <h4>❓ {t('causes')}</h4>
+                                <p>{result.causes}</p>
+                            </div>
+                        )}
 
-                        <div className="result-section">
-                            <h4>🛡️ {t('prevention')}</h4>
-                            <p>{getLocalized(result.disease.prevention)}</p>
-                        </div>
+                        {/* Treatment */}
+                        {result.treatment && (
+                            <div className="result-section">
+                                <h4>💊 {t('treatment')}</h4>
+                                <p>{result.treatment}</p>
+                            </div>
+                        )}
 
-                        <div className="result-section">
-                            <h4>🧪 {t('fertilizers')}</h4>
-                            <p>{getLocalized(result.disease.fertilizers)}</p>
-                        </div>
+                        {/* Prevention */}
+                        {result.prevention && (
+                            <div className="result-section">
+                                <h4>🛡️ {t('prevention')}</h4>
+                                <p>{result.prevention}</p>
+                            </div>
+                        )}
 
+                        {/* Fertilizers */}
+                        {result.recommendedFertilizers && (
+                            <div className="result-section">
+                                <h4>🧪 {t('fertilizers')}</h4>
+                                <p>{result.recommendedFertilizers}</p>
+                            </div>
+                        )}
+
+                        {/* Additional Info */}
+                        {result.additionalInfo && (
+                            <div className="result-section" style={{ background: 'var(--green-50)' }}>
+                                <h4>💡 {language === 'uz' ? "Qo'shimcha maslahatlar" : language === 'ru' ? "Дополнительные советы" : "Additional Tips"}</h4>
+                                <p>{result.additionalInfo}</p>
+                            </div>
+                        )}
+
+                        {/* Actions */}
                         <div className="card-footer" style={{ display: 'flex', gap: 12 }}>
                             <button
                                 className={`btn ${saved ? 'btn-outline' : 'btn-primary'}`}
