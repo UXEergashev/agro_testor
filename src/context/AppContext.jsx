@@ -383,6 +383,22 @@ export function AppProvider({ children }) {
                 message: { uz: "Paxta qurtining faollashishi kuzatilmoqda.", ru: "Наблюдается активность хлопковой совки.", en: "Cotton bollworm activity detected." },
                 date: '2026-03-09',
                 read: true
+            },
+            {
+                id: 4,
+                type: 'pest',
+                title: {
+                    uz: "Daraxtlarda zararkundalar aniqlandi",
+                    ru: "Обнаружены вредители на деревьях",
+                    en: "Pests detected on trees"
+                },
+                message: {
+                    uz: "10-qator, 7-daraxt tekshirildi. Kasallik alomati: 25%. Taxminiy hisob: 2 ta daraxt zararlangan bo'lishi mumkin. Zudlik bilan choralar ko'ring!",
+                    ru: "Проверено дерево №7, ряд 10. Признаки болезни: 25%. Прогноз: возможно поражение 2 деревьев. Примите меры немедленно!",
+                    en: "Row 10, Tree 7 inspected. Disease symptom: 25%. Estimate: 2 trees may be affected. Take action immediately!"
+                },
+                date: '2026-04-08',
+                read: false
             }
         ];
     });

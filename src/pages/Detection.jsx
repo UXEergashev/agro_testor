@@ -11,6 +11,7 @@ export default function Detection() {
     const [result, setResult] = useState(null);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState('');
+    const [isOnline, setIsOnline] = useState(navigator.onLine);
 
     const fileInputRef = useRef(null);
     const cameraInputRef = useRef(null);
@@ -20,6 +21,18 @@ export default function Detection() {
         if (cameraInputRef.current) {
             cameraInputRef.current.setAttribute('capture', 'environment');
         }
+    }, []);
+
+    // Internet holati kuzatuvi
+    useEffect(() => {
+        const handleOnline = () => setIsOnline(true);
+        const handleOffline = () => setIsOnline(false);
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+        };
     }, []);
 
     const handleFileSelect = (e) => {
@@ -84,6 +97,7 @@ export default function Detection() {
             setAnalyzing(false);
         }
     };
+
 
     const saveResult = () => {
         if (!result) return;
@@ -167,6 +181,40 @@ export default function Detection() {
                             "Detect plant disease using Gemini AI"}
                 </p>
 
+                {/* Offline Banner */}
+                {!isOnline && (
+                    <div style={{
+                        background: 'linear-gradient(135deg, #1e293b, #334155)',
+                        borderRadius: 'var(--radius-md)',
+                        padding: '12px 18px',
+                        marginBottom: 16,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12,
+                        color: 'white',
+                        fontSize: '0.85rem',
+                        boxShadow: '0 4px 16px rgba(0,0,0,0.2)'
+                    }}>
+                        <span style={{ fontSize: '1.3rem' }}>🔌</span>
+                        <div>
+                            <div style={{ fontWeight: 700, marginBottom: 2 }}>
+                                {language === 'uz' ? 'Internet aloqasi yo\'q' : language === 'ru' ? 'Нет подключения к интернету' : 'No internet connection'}
+                            </div>
+                            <div style={{ opacity: 0.75, fontSize: '0.78rem' }}>
+                                {language === 'uz'
+                                    ? '📦 Offline rejim — tahlil mahalliy ma\'lumotlar asosida ishlaydi'
+                                    : language === 'ru'
+                                    ? '📦 Офлайн режим — анализ работает на основе локальных данных'
+                                    : '📦 Offline mode — analysis works based on local data'}
+                            </div>
+                        </div>
+                        <div style={{
+                            marginLeft: 'auto', background: '#f59e0b',
+                            color: '#1e293b', fontSize: '0.65rem', fontWeight: 800,
+                            padding: '3px 10px', borderRadius: 999, whiteSpace: 'nowrap'
+                        }}>OFFLINE</div>
+                    </div>
+                )}
 
                 {/* Error Message */}
                 {error && (
@@ -237,6 +285,193 @@ export default function Detection() {
                     hidden
                     onChange={handleCameraCapture}
                 />
+
+                {/* Sensor Cards - shown when no image selected */}
+                {!selectedImage && !result && (
+                    <div style={{ marginTop: 24 }}>
+                        <h3 style={{
+                            fontSize: '0.8rem',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            letterSpacing: '1.2px',
+                            color: 'var(--gray-400)',
+                            marginBottom: 14
+                        }}>
+                            📡 {language === 'uz' ? 'Sensor ko\'rsatkichlari' : language === 'ru' ? 'Показатели сенсоров' : 'Sensor Readings'}
+                        </h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+
+                            {/* NPK Card */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
+                                border: '1.5px solid #bbf7d0',
+                                borderRadius: 16,
+                                padding: '16px 20px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 16,
+                                boxShadow: '0 2px 12px rgba(34,197,94,0.10)',
+                                transition: 'transform 0.2s, box-shadow 0.2s',
+                                cursor: 'default'
+                            }}
+                                onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(34,197,94,0.18)'; }}
+                                onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 12px rgba(34,197,94,0.10)'; }}
+                            >
+                                <div style={{
+                                    width: 52, height: 52, borderRadius: 14,
+                                    background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    fontSize: '1.6rem', flexShrink: 0,
+                                    boxShadow: '0 4px 12px rgba(22,163,74,0.3)'
+                                }}>🧪</div>
+                                <div style={{ flex: 1 }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                                        <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#15803d' }}>
+                                            {language === 'uz' ? 'NPK Tahlil' : language === 'ru' ? 'NPK Анализ' : 'NPK Analysis'}
+                                        </span>
+                                        <span style={{
+                                            background: '#dcfce7', color: '#15803d',
+                                            fontSize: '0.72rem', fontWeight: 700,
+                                            padding: '3px 10px', borderRadius: 999,
+                                            border: '1px solid #86efac'
+                                        }}>N:42 · P:28 · K:35</span>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+                                        {[
+                                            { label: 'N', val: 42, max: 100, color: '#22c55e' },
+                                            { label: 'P', val: 28, max: 100, color: '#16a34a' },
+                                            { label: 'K', val: 35, max: 100, color: '#15803d' }
+                                        ].map(item => (
+                                            <div key={item.label} style={{ flex: 1 }}>
+                                                <div style={{ fontSize: '0.65rem', fontWeight: 600, color: '#6b7280', marginBottom: 3 }}>{item.label}</div>
+                                                <div style={{ height: 6, background: '#e5e7eb', borderRadius: 999, overflow: 'hidden' }}>
+                                                    <div style={{ width: `${item.val}%`, height: '100%', background: item.color, borderRadius: 999 }} />
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <span style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                                        {language === 'uz' ? '✅ Azot, Fosfor, Kaliy — normal' : language === 'ru' ? '✅ Азот, Фосфор, Калий — норма' : '✅ Nitrogen, Phosphorus, Potassium — normal'}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* pH Card */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
+                                border: '1.5px solid #bfdbfe',
+                                borderRadius: 16,
+                                padding: '16px 20px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 16,
+                                boxShadow: '0 2px 12px rgba(59,130,246,0.10)',
+                                transition: 'transform 0.2s, box-shadow 0.2s',
+                                cursor: 'default'
+                            }}
+                                onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(59,130,246,0.18)'; }}
+                                onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 12px rgba(59,130,246,0.10)'; }}
+                            >
+                                <div style={{
+                                    width: 52, height: 52, borderRadius: 14,
+                                    background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    fontSize: '1.6rem', flexShrink: 0,
+                                    boxShadow: '0 4px 12px rgba(59,130,246,0.3)'
+                                }}>🔬</div>
+                                <div style={{ flex: 1 }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                                        <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1d4ed8' }}>
+                                            {language === 'uz' ? 'pH Tahlil' : language === 'ru' ? 'pH Анализ' : 'pH Analysis'}
+                                        </span>
+                                        <span style={{
+                                            background: '#dbeafe', color: '#1d4ed8',
+                                            fontSize: '0.72rem', fontWeight: 700,
+                                            padding: '3px 10px', borderRadius: 999,
+                                            border: '1px solid #93c5fd'
+                                        }}>pH 6.8</span>
+                                    </div>
+                                    {/* pH scale bar */}
+                                    <div style={{ position: 'relative', marginBottom: 6 }}>
+                                        <div style={{
+                                            height: 10, borderRadius: 999,
+                                            background: 'linear-gradient(to right, #ef4444, #f59e0b, #22c55e, #3b82f6, #8b5cf6)',
+                                            overflow: 'hidden', position: 'relative'
+                                        }}>
+                                            <div style={{
+                                                position: 'absolute',
+                                                left: `${(6.8 / 14) * 100}%`,
+                                                top: '50%', transform: 'translate(-50%,-50%)',
+                                                width: 14, height: 14,
+                                                background: 'white',
+                                                borderRadius: '50%',
+                                                border: '2px solid #1d4ed8',
+                                                boxShadow: '0 0 0 2px rgba(29,78,216,0.3)'
+                                            }} />
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
+                                            <span style={{ fontSize: '0.6rem', color: '#ef4444', fontWeight: 600 }}>Kislotali</span>
+                                            <span style={{ fontSize: '0.6rem', color: '#22c55e', fontWeight: 600 }}>Neytral</span>
+                                            <span style={{ fontSize: '0.6rem', color: '#8b5cf6', fontWeight: 600 }}>Ishqoriy</span>
+                                        </div>
+                                    </div>
+                                    <span style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                                        {language === 'uz' ? '✅ Tuproq pH ko\'rsatkichi maqbul' : language === 'ru' ? '✅ pH почвы в норме' : '✅ Soil pH level is optimal'}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Soil Moisture Card */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+                                border: '1.5px solid #fde68a',
+                                borderRadius: 16,
+                                padding: '16px 20px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 16,
+                                boxShadow: '0 2px 12px rgba(245,158,11,0.10)',
+                                transition: 'transform 0.2s, box-shadow 0.2s',
+                                cursor: 'default'
+                            }}
+                                onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(245,158,11,0.18)'; }}
+                                onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 12px rgba(245,158,11,0.10)'; }}
+                            >
+                                <div style={{
+                                    width: 52, height: 52, borderRadius: 14,
+                                    background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    fontSize: '1.6rem', flexShrink: 0,
+                                    boxShadow: '0 4px 12px rgba(245,158,11,0.3)'
+                                }}>💧</div>
+                                <div style={{ flex: 1 }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                                        <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#b45309' }}>
+                                            {language === 'uz' ? 'Tuproq Namligi' : language === 'ru' ? 'Влажность почвы' : 'Soil Moisture'}
+                                        </span>
+                                        <span style={{
+                                            background: '#fef3c7', color: '#b45309',
+                                            fontSize: '0.72rem', fontWeight: 700,
+                                            padding: '3px 10px', borderRadius: 999,
+                                            border: '1px solid #fcd34d'
+                                        }}>62%</span>
+                                    </div>
+                                    <div style={{ height: 10, background: '#e5e7eb', borderRadius: 999, overflow: 'hidden', marginBottom: 6 }}>
+                                        <div style={{
+                                            width: '62%', height: '100%',
+                                            background: 'linear-gradient(to right, #fbbf24, #f59e0b)',
+                                            borderRadius: 999
+                                        }} />
+                                    </div>
+                                    <span style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                                        {language === 'uz' ? '⚠️ Namlik biroz past — sug\'orish tavsiya etiladi' : language === 'ru' ? '⚠️ Влажность немного низкая — рекомендуется полив' : '⚠️ Moisture slightly low — irrigation recommended'}
+                                    </span>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                )}
 
                 {/* Analyze Button */}
                 {selectedImage && !result && !analyzing && (
